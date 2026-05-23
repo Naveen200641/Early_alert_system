@@ -6,14 +6,19 @@ function generateId() {
 }
 
 // ==========================================
-// TARGET MANAGEMENT
+// TARGET MANAGEMENT (USER SCOPED)
 // ==========================================
 
 function getAllTargets() {
   return db.readData('targets');
 }
 
-function addTarget(url, name, interval = 5000) {
+function getUserTargets(userId) {
+  const targets = getAllTargets();
+  return targets.filter(t => t.userId === userId);
+}
+
+function addTarget(userId, url, name, interval = 5000) {
   const targets = getAllTargets();
   
   // Clean up URL: ensure it starts with http:// or https:// if it looks like a domain name
@@ -24,6 +29,7 @@ function addTarget(url, name, interval = 5000) {
 
   const newTarget = {
     id: generateId(),
+    userId, // Scoped to the creating user
     name: name ? name.trim() : cleanUrl,
     url: cleanUrl,
     status: 'UNKNOWN',
@@ -37,9 +43,9 @@ function addTarget(url, name, interval = 5000) {
   return newTarget;
 }
 
-function deleteTarget(id) {
+function deleteTarget(id, userId) {
   let targets = getAllTargets();
-  const targetToDelete = targets.find(t => t.id === id);
+  const targetToDelete = targets.find(t => t.id === id && t.userId === userId);
   if (!targetToDelete) return false;
 
   targets = targets.filter(t => t.id !== id);
@@ -71,13 +77,14 @@ function updateTargetStatus(id, status, responseTime) {
 }
 
 // ==========================================
-// PING TELEMETRY LOGS
+// PING TELEMETRY LOGS (USER SCOPED)
 // ==========================================
 
-function addLog(targetId, url, status, responseTime, packetLoss = 0) {
+function addLog(userId, targetId, url, status, responseTime, packetLoss = 0) {
   const logs = db.readData('logs');
   const newLog = {
     id: generateId(),
+    userId, // Scoped
     targetId,
     url,
     timestamp: new Date().toISOString(),
@@ -88,8 +95,8 @@ function addLog(targetId, url, status, responseTime, packetLoss = 0) {
 
   logs.push(newLog);
 
-  // Keep logs bounded to avoid massive JSON file growth (e.g. limit to last 200 logs)
-  if (logs.length > 200) {
+  // Bounded telemetry array limits
+  if (logs.length > 1000) {
     logs.shift();
   }
 
@@ -97,33 +104,39 @@ function addLog(targetId, url, status, responseTime, packetLoss = 0) {
   return newLog;
 }
 
-function getRecentLogs(limit = 50) {
+function getUserRecentLogs(userId, limit = 50) {
   const logs = db.readData('logs');
-  return logs.slice(-limit).reverse();
+  return logs.filter(l => l.userId === userId).slice(-limit).reverse();
 }
 
 // ==========================================
-// ALERT MANAGEMENT
+// ALERT MANAGEMENT (USER SCOPED)
 // ==========================================
 
 function getAllAlerts() {
   return db.readData('alerts');
 }
 
+function getUserAlerts(userId) {
+  const alerts = getAllAlerts();
+  return alerts.filter(a => a.userId === userId);
+}
+
 /**
- * Creates an outage alert for a target if one is not already active.
+ * Creates an outage alert for a user target if one is not already active.
  */
-function triggerAlert(targetId, url, name, reason = 'Ping timeout') {
+function triggerAlert(userId, targetId, url, name, reason = 'Ping timeout') {
   const alerts = getAllAlerts();
   
   // Check if there is already an active alert for this target
   const activeAlert = alerts.find(a => a.targetId === targetId && a.active);
   if (activeAlert) {
-    return activeAlert; // Already alerted, do not duplicate
+    return activeAlert;
   }
 
   const newAlert = {
     id: generateId(),
+    userId, // Scoped
     targetId,
     url,
     name,
@@ -145,7 +158,7 @@ function resolveAlert(targetId) {
   const alerts = getAllAlerts();
   const activeAlert = alerts.find(a => a.targetId === targetId && a.active);
   if (!activeAlert) {
-    return null; // No active alert to resolve
+    return null;
   }
 
   activeAlert.active = false;
@@ -157,12 +170,14 @@ function resolveAlert(targetId) {
 
 module.exports = {
   getAllTargets,
+  getUserTargets,
   addTarget,
   deleteTarget,
   updateTargetStatus,
   addLog,
-  getRecentLogs,
+  getUserRecentLogs,
   getAllAlerts,
+  getUserAlerts,
   triggerAlert,
   resolveAlert
 };

@@ -30,13 +30,17 @@ function hashPassword(password) {
 const activeIntervals = {};
 
 // ==========================================
-// WEBSOCKET BROADCASTER
+// WEBSOCKET BROADCASTER (USER SCOPED)
 // ==========================================
 
-function broadcast(type, data) {
+/**
+ * Broadcasts a live telemetry message only to connected WebSocket clients
+ * that are authenticated and match the target user ID.
+ */
+function broadcastToUser(userId, type, data) {
   const message = JSON.stringify({ type, data });
   wss.clients.forEach(client => {
-    if (client.readyState === WebSocket.OPEN) {
+    if (client.readyState === WebSocket.OPEN && client.userId === userId) {
       client.send(message);
     }
   });
@@ -45,19 +49,34 @@ function broadcast(type, data) {
 wss.on('connection', (ws) => {
   console.log('🔌 Client connected to live WebSocket updates');
   
-  // Instantly send initial state to the client upon connecting
-  ws.send(JSON.stringify({
-    type: 'init',
-    data: {
-      targets: outagesModel.getAllTargets(),
-      alerts: outagesModel.getAllAlerts().filter(a => a.active),
-      logs: outagesModel.getRecentLogs(30)
+  ws.on('message', (messageStr) => {
+    try {
+      const message = JSON.parse(messageStr);
+      const { type, userId } = message;
+
+      if (type === 'auth' && userId) {
+        // Bind userId to this specific socket connection
+        ws.userId = userId;
+        console.log(`🔐 Socket authenticated successfully for user: ${userId}`);
+
+        // Instantly stream user-scoped initial state upon login
+        ws.send(JSON.stringify({
+          type: 'init',
+          data: {
+            targets: outagesModel.getUserTargets(userId),
+            alerts: outagesModel.getUserAlerts(userId).filter(a => a.active),
+            logs: outagesModel.getUserRecentLogs(userId, 30)
+          }
+        }));
+      }
+    } catch (err) {
+      console.error('Failed to parse WebSocket authentication message:', err);
     }
-  }));
+  });
 });
 
 // ==========================================
-// BACKGROUND PING POLLER
+// BACKGROUND PING POLLER (USER SCOPED)
 // ==========================================
 
 /**
@@ -79,33 +98,34 @@ function probeTarget(target) {
     const updatedTarget = outagesModel.updateTargetStatus(target.id, status, responseTime);
     if (!updatedTarget) return;
 
-    // Log the ping
-    const log = outagesModel.addLog(target.id, target.url, status, responseTime, isOnline ? 0 : 100);
-    broadcast('log', log);
+    // Log the ping, scoped to target's owning user
+    const log = outagesModel.addLog(target.userId, target.id, target.url, status, responseTime, isOnline ? 0 : 100);
+    broadcastToUser(target.userId, 'log', log);
 
     // Handle alert state transitions
     if (status === 'OFFLINE') {
-      const alert = outagesModel.triggerAlert(target.id, target.url, target.name, errorReason || 'Ping timeout / connection error');
+      const alert = outagesModel.triggerAlert(target.userId, target.id, target.url, target.name, errorReason || 'Ping timeout / connection error');
       if (oldStatus !== 'OFFLINE') {
-        broadcast('alert', alert);
-        broadcast('target-status', updatedTarget);
+        broadcastToUser(target.userId, 'alert', alert);
+        broadcastToUser(target.userId, 'target-status', updatedTarget);
       }
     } else {
       const resolved = outagesModel.resolveAlert(target.id);
       if (resolved) {
-        broadcast('alert-resolved', resolved);
+        broadcastToUser(target.userId, 'alert-resolved', resolved);
       }
       if (oldStatus !== 'ONLINE') {
-        broadcast('target-status', updatedTarget);
+        broadcastToUser(target.userId, 'target-status', updatedTarget);
       }
     }
   };
 
   try {
     const url = new URL(urlString);
-    const clientModule = url.protocol === 'https:' ? https : http;
+    const clientModule = url.protocol === 'https:' ? 'https' : 'http';
+    const netModule = clientModule === 'https' ? https : http;
 
-    const req = clientModule.get({
+    const req = netModule.get({
       hostname: url.hostname,
       port: url.port || undefined,
       path: url.pathname + url.search,
@@ -113,13 +133,11 @@ function probeTarget(target) {
       headers: { 'User-Agent': 'EarlyAlertSystemPoller/1.0' }
     }, (res) => {
       const responseTime = Date.now() - startTime;
-      // HTTP Status >= 400 indicates system failure/outage
       if (res.statusCode >= 400) {
         handleResult(false, responseTime, `HTTP Error ${res.statusCode}`);
       } else {
         handleResult(true, responseTime);
       }
-      // Consume response data to free up memory
       res.resume();
     });
 
@@ -134,7 +152,6 @@ function probeTarget(target) {
     });
 
   } catch (err) {
-    // Malformed URL or host resolving failure
     handleResult(false, 0, 'Invalid Host/URL structure');
   }
 }
@@ -153,7 +170,6 @@ function startMonitoring(target) {
 
   // Schedule periodic probes
   activeIntervals[target.id] = setInterval(() => {
-    // Re-load target to make sure it wasn't deleted
     const targets = outagesModel.getAllTargets();
     const current = targets.find(t => t.id === target.id);
     if (!current) {
@@ -171,7 +187,7 @@ function stopMonitoring(targetId) {
   }
 }
 
-// Start pollers for all configured targets on startup
+// Start pollers for all configured targets in DB on startup
 function initPollers() {
   const targets = outagesModel.getAllTargets();
   console.log(`📡 Initializing background network pollers for ${targets.length} targets...`);
@@ -181,7 +197,7 @@ function initPollers() {
 }
 
 // ==========================================
-// REST EXPRESS ROUTERS
+// REST EXPRESS ROUTERS (USER SCOPED)
 // ==========================================
 
 // AUTH ROUTERS
@@ -197,7 +213,7 @@ app.post('/api/auth/signup', (req, res) => {
   }
 
   const newUser = {
-    id: Date.now().toString(36),
+    id: Date.now().toString(36) + Math.random().toString(36).substr(2, 4),
     name: name.trim(),
     email: email.trim().toLowerCase(),
     password: hashPassword(password)
@@ -225,27 +241,33 @@ app.post('/api/auth/login', (req, res) => {
   res.json({
     success: true,
     user: {
+      id: user.id, // Return ID for dashboard isolation
       name: user.name,
       email: user.email
     }
   });
 });
 
-// MONITORING TARGETS ROUTERS
+// MONITORING TARGETS ROUTERS (USER SCOPED)
 app.get('/api/targets', (req, res) => {
-  res.json(outagesModel.getAllTargets());
+  const userId = req.headers['x-user-id'];
+  if (!userId) return res.status(401).json({ error: 'Unauthorized user context.' });
+  res.json(outagesModel.getUserTargets(userId));
 });
 
 app.post('/api/targets', (req, res) => {
+  const userId = req.headers['x-user-id'];
+  if (!userId) return res.status(401).json({ error: 'Unauthorized user context.' });
+
   const { url, name, interval } = req.body;
   if (!url) {
     return res.status(400).json({ error: 'Target URL/address is required.' });
   }
 
   try {
-    const target = outagesModel.addTarget(url, name, interval);
+    const target = outagesModel.addTarget(userId, url, name, interval);
     startMonitoring(target);
-    broadcast('target-added', target);
+    broadcastToUser(userId, 'target-added', target);
     res.status(201).json(target);
   } catch (err) {
     res.status(500).json({ error: 'Failed to create and schedule target.' });
@@ -253,29 +275,35 @@ app.post('/api/targets', (req, res) => {
 });
 
 app.delete('/api/targets/:id', (req, res) => {
+  const userId = req.headers['x-user-id'];
+  if (!userId) return res.status(401).json({ error: 'Unauthorized user context.' });
+
   const { id } = req.params;
-  const deleted = outagesModel.deleteTarget(id);
+  const deleted = outagesModel.deleteTarget(id, userId);
   if (deleted) {
     stopMonitoring(id);
-    broadcast('target-deleted', id);
+    broadcastToUser(userId, 'target-deleted', id);
     res.json({ success: true, message: 'Target monitoring stopped and deleted.' });
   } else {
-    res.status(404).json({ error: 'Target not found.' });
+    res.status(404).json({ error: 'Target not found or unauthorized.' });
   }
 });
 
-// ALERTS & TELEMETRY LOGS ROUTERS
+// ALERTS & TELEMETRY LOGS ROUTERS (USER SCOPED)
 app.get('/api/alerts', (req, res) => {
-  res.json(outagesModel.getAllAlerts());
+  const userId = req.headers['x-user-id'];
+  if (!userId) return res.status(401).json({ error: 'Unauthorized user context.' });
+  res.json(outagesModel.getUserAlerts(userId));
 });
 
 app.get('/api/logs', (req, res) => {
-  res.json(outagesModel.getRecentLogs(50));
+  const userId = req.headers['x-user-id'];
+  if (!userId) return res.status(401).json({ error: 'Unauthorized user context.' });
+  res.json(outagesModel.getUserRecentLogs(userId, 50));
 });
 
 // Fallback: serve home.html for root path or single page app routing
 app.get('*any', (req, res, next) => {
-  // If request is an API request, return 404
   if (req.path.startsWith('/api')) {
     return next();
   }

@@ -1,13 +1,17 @@
 // Check authentication status immediately
 const loggedInUser = localStorage.getItem('user');
+let userId = null;
+let userObj = null;
+
 if (!loggedInUser) {
   window.location.href = 'login.html';
 } else {
-  const user = JSON.parse(loggedInUser);
+  userObj = JSON.parse(loggedInUser);
+  userId = userObj.id;
   document.addEventListener('DOMContentLoaded', () => {
     const userBadge = document.getElementById('userBadge');
     if (userBadge) {
-      userBadge.innerText = `👤 ${user.name}`;
+      userBadge.innerText = `👤 ${userObj.name}`;
     }
   });
 }
@@ -111,6 +115,10 @@ function connectWebSocket() {
   socket = new WebSocket(wsUrl);
 
   socket.onopen = () => {
+    // Authenticate WebSockets connection immediately with User ID
+    if (userId) {
+      socket.send(JSON.stringify({ type: 'auth', userId: userId }));
+    }
     logTerminal('🟢 Connection established with live alert engine.');
   };
 
@@ -488,7 +496,10 @@ async function startMonitoring() {
   try {
     const response = await fetch('/api/targets', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        'X-User-Id': userId
+      },
       body: JSON.stringify({ url, name, interval })
     });
 
@@ -509,7 +520,12 @@ async function deleteTarget(id) {
   if (!confirm('Are you sure you want to stop monitoring this target?')) return;
 
   try {
-    const response = await fetch(`/api/targets/${id}`, { method: 'DELETE' });
+    const response = await fetch(`/api/targets/${id}`, { 
+      method: 'DELETE',
+      headers: {
+        'X-User-Id': userId
+      }
+    });
     if (response.ok) {
       logTerminal('🗑️ Target stopped and deleted successfully.');
     } else {
@@ -523,8 +539,8 @@ async function deleteTarget(id) {
 async function fetchTargetsAndAlerts() {
   try {
     const [targetsRes, alertsRes] = await Promise.all([
-      fetch('/api/targets'),
-      fetch('/api/alerts')
+      fetch('/api/targets', { headers: { 'X-User-Id': userId } }),
+      fetch('/api/alerts', { headers: { 'X-User-Id': userId } })
     ]);
 
     if (targetsRes.ok && alertsRes.ok) {
