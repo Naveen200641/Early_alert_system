@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | EarlyAlert</title>
+  <link rel="stylesheet" href="../css/dashboard.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h2>Early Alert Dashboard</h2>
+  <div class="topbar-right">
+    <span class="user-badge" id="userBadge">👤 User</span>
+    <a href="#" onclick="logout()">Logout</a>
+  </div>
+</header>
+
+<section class="stats">
+  <div id="systemStatus" class="card status-card">System Status: --</div>
+  <div class="card alerts-card" id="alertCard">
+    <span class="card-title">Active Alerts</span>
+    <span class="card-value" id="alertCount">0</span>
+  </div>
+  <div class="card latency-card">
+    <span class="card-title">Last Ping Latency</span>
+    <span class="card-value"><span id="responseTimeVal">--</span> ms</span>
+    <span id="responseTargetName" style="font-size:12px; color:var(--text-muted); font-weight:normal; margin-top:2px;">--</span>
+  </div>
+</section>
+
+<main class="dashboard-grid">
+  <!-- LEFT COLUMN: TARGETS CONTROL PANEL -->
+  <aside class="targets-panel">
+    <h3>Configure Targets</h3>
+    
+    <div class="form-group">
+      <label for="url">Target Address / URL</label>
+      <input type="text" id="url" placeholder="e.g. https://google.com or 8.8.8.8">
+    </div>
+
+    <div class="form-group">
+      <label for="targetName">Friendly Name</label>
+      <input type="text" id="targetName" placeholder="e.g. Google Server">
+    </div>
+
+    <div class="form-group">
+      <label for="interval">Polling Frequency</label>
+      <select id="interval">
+        <option value="5000">5 seconds</option>
+        <option value="10000">10 seconds</option>
+        <option value="30000">30 seconds</option>
+        <option value="60000">1 minute</option>
+      </select>
+    </div>
+
+    <button onclick="startMonitoring()">Start Monitoring</button>
+
+    <h3>Active Monitors</h3>
+    
+    <!-- Offline Outages Section -->
+    <div id="offlineSection" style="display: none; margin-bottom: 20px;">
+      <h4 style="color: var(--danger); font-size: 13px; margin-bottom: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">
+        🚨 Offline Outages (<span id="offlineCount">0</span>)
+      </h4>
+      <div class="targets-list offline-list" id="offlineTargetsList" style="border: 1px solid rgba(255, 51, 102, 0.2); border-radius: 12px; padding: 6px; background: rgba(255, 51, 102, 0.02);"></div>
+    </div>
+
+    <!-- Online Systems Section -->
+    <div id="onlineSection" style="display: none;">
+      <h4 style="color: var(--accent); font-size: 13px; margin-bottom: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">
+        🟢 Online Systems (<span id="onlineCount">0</span>)
+      </h4>
+      <div class="targets-list online-list" id="onlineTargetsList"></div>
+    </div>
+
+    <!-- No Monitors Placeholder -->
+    <div id="noTargetsPlaceholder" style="text-align:center; color:var(--text-muted); font-size:13px; padding:20px;">
+      No targets configured
+    </div>
+  </aside>
+
+  <!-- RIGHT COLUMN: MONITOR GRAPH AND LOGS -->
+  <section class="monitor">
+    <!-- CHART PANEL -->
+    <div class="chart-panel">
+      <h3>Live Telemetry Analytics <span style="font-size:12px; color:var(--text-muted); font-weight:normal;">(Updated in real-time)</span></h3>
+      <div class="chart-container">
+        <canvas id="responseChart"></canvas>
+      </div>
+    </div>
+
+    <!-- TERMINAL LOGS & ALERTS PANEL -->
+    <div class="bottom-panels">
+      <div class="logs-panel">
+        <h3>Live Event Terminal</h3>
+        <div class="terminal" id="log"></div>
+      </div>
+      
+      <div class="alerts-panel">
+        <h3>High-Priority Outages</h3>
+        <div class="alerts-list" id="alertsList">
+          <div class="no-alerts">All systems functional</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUX NAVIGATION LINK -->
+    <a href="testing.html" class="test-btn">Go to On-Demand Testing Page &rarr;</a>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="../js/monitor.js"></script>
+</body>
+</html>

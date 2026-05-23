@@ -1,0 +1,197 @@
+@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;500;700&display=swap');
+
+:root {
+  --bg-dark: #070a13;
+  --bg-panel: rgba(18, 26, 44, 0.6);
+  --bg-card: rgba(22, 33, 59, 0.4);
+  --primary: #00f2fe;
+  --secondary: #9d4edd;
+  --accent: #00f5a0;
+  --danger: #ff3366;
+  --text: #f5f6fa;
+  --text-muted: #8a99ad;
+  --border: rgba(255, 255, 255, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  margin: 0;
+  font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+  background: var(--bg-dark);
+  color: var(--text);
+  background-image: 
+    radial-gradient(at 10% 10%, rgba(157, 78, 221, 0.05) 0px, transparent 40%),
+    radial-gradient(at 90% 90%, rgba(0, 242, 254, 0.05) 0px, transparent 40%);
+  min-height: 100vh;
+}
+
+/* TOPBAR */
+.topbar {
+  background: rgba(7, 10, 19, 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.topbar h2 {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 24px;
+  background: linear-gradient(135deg, #fff, var(--primary));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar h2::before {
+  content: '⚡';
+}
+
+.topbar a {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 20px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.3s ease;
+}
+
+.topbar a:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* GRID CONTAINER */
+.container {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 24px;
+  padding: 40px;
+  height: calc(100vh - 81px);
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.panel h3 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 18px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+/* TEST CONNECTION PANEL */
+.panel input {
+  width: 100%;
+  padding: 12px 16px;
+  margin: 12px 0 20px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-family: inherit;
+  outline: none;
+  font-size: 14px;
+  transition: all 0.3s ease;
+}
+
+.panel input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 10px rgba(0, 242, 254, 0.15);
+}
+
+.panel button {
+  width: 100%;
+  padding: 12px 20px;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  font-size: 15px;
+  color: #000;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 242, 254, 0.15);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.panel button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(0, 242, 254, 0.35);
+}
+
+/* CYBERPUNK TERMINAL FOR LOGS & ALERTS */
+.log, .alerts {
+  overflow-y: auto;
+}
+
+.log-content, .alerts-content {
+  flex-grow: 1;
+  background: rgba(7, 10, 19, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 16px;
+  font-family: 'Fira Code', 'Courier New', monospace;
+  font-size: 12px;
+  overflow-y: auto;
+  box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.alerts-content {
+  background: rgba(255, 51, 102, 0.02);
+  border-color: rgba(255, 51, 102, 0.15);
+}
+
+.log-content p, .alerts-content p {
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.alert-entry {
+  color: var(--danger);
+  animation: shake 0.5s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@media (max-width: 1024px) {
+  .container {
+    grid-template-columns: 1fr;
+    height: auto;
+    gap: 24px;
+  }
+  .panel {
+    height: 350px;
+  }
+}

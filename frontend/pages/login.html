@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | EarlyAlert</title>
+  <link rel="stylesheet" href="../css/auth.css">
+</head>
+<body>
+
+<div class="auth-container">
+  <h2>Welcome Back</h2>
+  <p>Log in to access your outage dashboard</p>
+
+  <div id="errorBanner" class="error-banner" style="display: none;"></div>
+
+  <input type="email" id="email" placeholder="Email Address" required>
+  <input type="password" id="password" placeholder="Password" required>
+  
+  <button onclick="handleLogin()">Login</button>
+
+  <p>Don't have an account? <a href="signup.html">Sign Up</a></p>
+</div>
+
+<script>
+// Proactively redirect if already authenticated
+if (localStorage.getItem('user')) {
+  window.location.href = "dashboard.html";
+}
+
+async function handleLogin() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const errorBanner = document.getElementById('errorBanner');
+  
+  errorBanner.style.display = 'none';
+
+  if (!email || !password) {
+    showError('Please enter both email and password.');
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ email, password })
+    });
+
+    const result = await response.json();
+
+    if (response.ok && result.success) {
+      localStorage.setItem('user', JSON.stringify(result.user));
+      window.location.href = "dashboard.html";
+    } else {
+      showError(result.error || 'Authentication failed. Please verify credentials.');
+    }
+  } catch (err) {
+    showError('Network error. Failed to communicate with the alert server.');
+  }
+}
+
+function showError(msg) {
+  const errorBanner = document.getElementById('errorBanner');
+  errorBanner.innerText = msg;
+  errorBanner.style.display = 'block';
+}
+</script>
+
+</body>
+</html>

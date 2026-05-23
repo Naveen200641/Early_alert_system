@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up | EarlyAlert</title>
+  <link rel="stylesheet" href="../css/auth.css">
+</head>
+<body>
+
+<div class="auth-container">
+  <h2>Create Account</h2>
+  <p>Start monitoring your networks in real-time</p>
+
+  <div id="errorBanner" class="error-banner" style="display: none;"></div>
+
+  <input type="text" id="name" placeholder="Full Name" required>
+  <input type="email" id="email" placeholder="Email Address" required>
+  <input type="password" id="password" placeholder="Password (Min. 6 chars)" required>
+
+  <button onclick="handleSignup()">Sign Up</button>
+
+  <p>Already have an account? <a href="login.html">Login</a></p>
+</div>
+
+<script>
+// Redirect if already authenticated
+if (localStorage.getItem('user')) {
+  window.location.href = "dashboard.html";
+}
+
+async function handleSignup() {
+  const name = document.getElementById('name').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const errorBanner = document.getElementById('errorBanner');
+  
+  errorBanner.style.display = 'none';
+
+  if (!name || !email || !password) {
+    showError('All fields are required.');
+    return;
+  }
+
+  if (password.length < 6) {
+    showError('Password must be at least 6 characters long.');
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ name, email, password })
+    });
+
+    const result = await response.json();
+
+    if (response.ok && result.success) {
+      alert('Account registered successfully! Redirecting to login page.');
+      window.location.href = "login.html";
+    } else {
+      showError(result.error || 'Failed to register account.');
+    }
+  } catch (err) {
+    showError('Network error. Failed to communicate with the alert server.');
+  }
+}
+
+function showError(msg) {
+  const errorBanner = document.getElementById('errorBanner');
+  errorBanner.innerText = msg;
+  errorBanner.style.display = 'block';
+}
+</script>
+
+</body>
+</html>
